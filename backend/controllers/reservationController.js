@@ -37,7 +37,8 @@ exports.createReservation = async (req, res) => {
     guest_name, guest_email, guest_phone, check_in, check_out, 
     adults, children, room_type, num_rooms, room_details, 
     special_requirements, special_requirements_amount, 
-    early_checkin_amount, late_checkout_amount, stay_cosy_amount,
+    early_checkin_amount, early_checkin_time, late_checkout_amount, late_checkout_time,
+    extra_bed_amount, stay_cosy_amount,
     total_tariff, advance, check_in_time, check_out_time, address, id_proof,
     breakfast, breakfast_amount, location
   } = req.body;
@@ -48,16 +49,18 @@ exports.createReservation = async (req, res) => {
         guest_name, guest_email, guest_phone, check_in, check_out, 
         adults, children, room_type, num_rooms, room_details,
         special_requirements, special_requirements_amount,
-        early_checkin_amount, late_checkout_amount, stay_cosy_amount,
+        early_checkin_amount, early_checkin_time, late_checkout_amount, late_checkout_time,
+        extra_bed_amount, stay_cosy_amount,
         total_tariff, advance, check_in_time, check_out_time, created_by,
         address, id_proof, breakfast, breakfast_amount, location
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         guest_name, guest_email || null, guest_phone, formatDateForDB(check_in), formatDateForDB(check_out), 
         adults, children, room_type, num_rooms, 
         room_details ? JSON.stringify(room_details) : null,
         special_requirements || null, special_requirements_amount || 0,
-        early_checkin_amount || 0, late_checkout_amount || 0, stay_cosy_amount || 0,
+        early_checkin_amount || 0, early_checkin_time || null, late_checkout_amount || 0, late_checkout_time || null,
+        extra_bed_amount || 0, stay_cosy_amount || 0,
         total_tariff, advance, 
         check_in_time || '12:00 Noon', 
         check_out_time || '11:00 A.M',
@@ -96,8 +99,10 @@ exports.createReservation = async (req, res) => {
         guest_name, guest_email, guest_phone, check_in, check_out,
         adults, children, room_type, num_rooms, room_details,
         special_requirements, special_requirements_amount,
-        early_checkin_amount, late_checkout_amount, stay_cosy_amount,
+        early_checkin_amount, early_checkin_time, late_checkout_amount, late_checkout_time,
+        extra_bed_amount, stay_cosy_amount,
         total_tariff, advance, breakfast, breakfast_amount,
+        check_in_time, check_out_time,
         location: location || 'Ooty'
       }).catch(err => console.error('Background email error:', err));
     }
@@ -114,7 +119,8 @@ exports.updateReservation = async (req, res) => {
     guest_name, guest_email, guest_phone, check_in, check_out, 
     adults, children, room_type, num_rooms, room_details, 
     special_requirements, special_requirements_amount, 
-    early_checkin_amount, late_checkout_amount, stay_cosy_amount,
+    early_checkin_amount, early_checkin_time, late_checkout_amount, late_checkout_time,
+    extra_bed_amount, stay_cosy_amount,
     total_tariff, advance, check_in_time, check_out_time, address, id_proof, status,
     breakfast, breakfast_amount, location
   } = req.body;
@@ -125,7 +131,8 @@ exports.updateReservation = async (req, res) => {
         guest_name = ?, guest_email = ?, guest_phone = ?, check_in = ?, check_out = ?, 
         adults = ?, children = ?, room_type = ?, num_rooms = ?, room_details = ?,
         special_requirements = ?, special_requirements_amount = ?,
-        early_checkin_amount = ?, late_checkout_amount = ?, stay_cosy_amount = ?,
+        early_checkin_amount = ?, early_checkin_time = ?, late_checkout_amount = ?, late_checkout_time = ?,
+        extra_bed_amount = ?, stay_cosy_amount = ?,
         total_tariff = ?, advance = ?, check_in_time = ?, check_out_time = ?,
         address = ?, id_proof = ?, status = ?, breakfast = ?, breakfast_amount = ?,
         location = ?
@@ -135,7 +142,8 @@ exports.updateReservation = async (req, res) => {
         adults, children, room_type, num_rooms, 
         room_details ? JSON.stringify(room_details) : null,
         special_requirements || null, special_requirements_amount || 0,
-        early_checkin_amount || 0, late_checkout_amount || 0, stay_cosy_amount || 0,
+        early_checkin_amount || 0, early_checkin_time || null, late_checkout_amount || 0, late_checkout_time || null,
+        extra_bed_amount || 0, stay_cosy_amount || 0,
         total_tariff, advance, 
         check_in_time || '12:00 Noon', 
         check_out_time || '11:00 A.M',

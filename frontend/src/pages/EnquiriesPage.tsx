@@ -35,6 +35,21 @@ interface EnquiryItem {
   children: number;
   room_type: string;
   num_rooms: number;
+  room_details?: string | { type: string; count: number; rate: number }[];
+  special_requirements?: string;
+  special_requirements_amount?: number;
+  early_checkin_amount?: number;
+  early_checkin_time?: string;
+  late_checkout_amount?: number;
+  late_checkout_time?: string;
+  extra_bed_amount?: number;
+  stay_cosy_amount?: number;
+  breakfast?: string;
+  breakfast_amount?: number;
+  check_in_time?: string;
+  check_out_time?: string;
+  address?: string;
+  id_proof?: string;
   total_tariff: number;
   advance: number;
   status: string;
@@ -99,23 +114,91 @@ const EnquiriesPage: React.FC = () => {
     }
   };
 
-  const buildInvoiceData = (item: EnquiryItem): UnifiedInvoiceData => ({
-    guestName: item.guest_name,
-    guestEmail: item.guest_email,
-    guestPhone: item.guest_phone,
-    checkIn: item.check_in,
-    checkOut: item.check_out,
-    adults: item.adults,
-    children: item.children,
-    numRooms: item.num_rooms,
-    roomType: item.room_type,
-    rooms: [{ type: item.room_type || 'Standard', count: item.num_rooms || 1, rate: Number((Number(item.total_tariff || 0) / Math.max(1, Number(item.num_rooms || 1))).toFixed(2)) }],
-    totalTariff: Number(item.total_tariff || 0),
-    advance: Number(item.advance || 0),
-    balanceDue: Number(item.total_tariff || 0) - Number(item.advance || 0),
-    location: item.location || 'Ooty',
-    created_at: item.created_at,
-  });
+  const buildInvoiceData = (item: EnquiryItem): UnifiedInvoiceData => {
+    const parseDateVal = (val?: string) => {
+      if (!val) return null;
+      const trimmed = val.trim();
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? new Date(trimmed + 'T00:00:00') : new Date(trimmed);
+      return isNaN(d.getTime()) ? null : d;
+    };
+    const inDate = parseDateVal(item.check_in);
+    const outDate = parseDateVal(item.check_out);
+    let nights = 1;
+    if (inDate && outDate) {
+      const diff = outDate.getTime() - inDate.getTime();
+      const d = Math.ceil(diff / (1000 * 60 * 60 * 24));
+      if (d > 0) nights = d;
+    }
+
+    const earlyCheckinAmt = Number(item.early_checkin_amount || 0);
+    const lateCheckoutAmt = Number(item.late_checkout_amount || 0);
+    const extraBedAmt = Number(item.extra_bed_amount || 0);
+    const specialReqAmt = Number(item.special_requirements_amount || 0);
+    const breakfastAmt = Number(item.breakfast_amount || 0);
+    const totalTariffVal = Number(item.total_tariff || 0);
+
+    let parsedRooms: { type: string; count: number; rate: number }[] = [];
+    if (item.room_details) {
+      try {
+        const raw = typeof item.room_details === 'string' ? JSON.parse(item.room_details) : item.room_details;
+        if (Array.isArray(raw)) {
+          parsedRooms = raw.map((r: any) => ({
+            type: r.type || item.room_type || 'Deluxe Room',
+            count: Number(r.count) || 1,
+            rate: Number(r.rate) || 0,
+          }));
+        }
+      } catch {
+        parsedRooms = [];
+      }
+    }
+
+    if (parsedRooms.length === 0) {
+      const roomOnlyTotal = Math.max(0, totalTariffVal - earlyCheckinAmt - lateCheckoutAmt - extraBedAmt - specialReqAmt - breakfastAmt);
+      const count = Math.max(1, Number(item.num_rooms || 1));
+      const perRoomNightRate = Number((roomOnlyTotal / (count * nights)).toFixed(2));
+      parsedRooms = [{
+        type: item.room_type || 'Deluxe Room',
+        count,
+        rate: perRoomNightRate,
+      }];
+    }
+
+    return {
+      guestName: item.guest_name,
+      guestEmail: item.guest_email,
+      guestPhone: item.guest_phone,
+      checkIn: item.check_in,
+      checkOut: item.check_out,
+      adults: item.adults,
+      children: item.children,
+      numRooms: item.num_rooms,
+      roomType: item.room_type,
+      rooms: parsedRooms,
+      specialRequirements: item.special_requirements,
+      specialRequirementsAmount: specialReqAmt,
+      earlyCheckinAmount: earlyCheckinAmt,
+      earlyCheckinTime: item.early_checkin_time,
+      lateCheckoutAmount: lateCheckoutAmt,
+      lateCheckoutTime: item.late_checkout_time,
+      extraBed: extraBedAmt > 0,
+      extraBedAmount: extraBedAmt,
+      stayCosyAmount: Number(item.stay_cosy_amount || 0),
+      breakfast: item.breakfast,
+      breakfastAmount: breakfastAmt,
+      checkInTime: item.check_in_time || '12:00 Noon',
+      checkOutTime: item.check_out_time || '11:00 A.M',
+      address: item.address,
+      id_proof: item.id_proof,
+      status: normalizeEnquiryStatus(item.status),
+      nights,
+      totalTariff: totalTariffVal,
+      advance: Number(item.advance || 0),
+      balanceDue: totalTariffVal - Number(item.advance || 0),
+      location: item.location || 'Ooty',
+      created_at: item.created_at,
+    };
+  };
 
   const editEnquiry = (item: EnquiryItem) => {
     const locationPath = item.location === 'Ooty' ? '/create-ooty-enquiry' : '/create-chennai-enquiry';

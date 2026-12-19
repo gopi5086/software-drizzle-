@@ -7,7 +7,6 @@ import {
   Calendar,
   Home,
   Users,
-  Clock,
   CreditCard,
   Calculator,
   Printer,
@@ -23,6 +22,9 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import api from '../api/axios';
 import ReservationReceipt, { type ReceiptData } from '../components/ReservationReceipt';
+import DateInput from '../components/DateInput';
+import TimePickerInput from '../components/TimePickerInput';
+import { formatGuestNameWithTitle, type GuestTitle } from '../utils/guestName';
 
 
 const roomTypes = [
@@ -36,10 +38,12 @@ const ReservationReceiptPage: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
 
   const [formData, setFormData] = useState({
+    guestTitle: 'Mr.' as GuestTitle,
     guestName: '',
     guestPhone: '',
     guestEmail: '',
-    rooms: [{ type: 'Std Room', count: 1, rate: 2500 }],
+    location: 'Chennai',
+    rooms: [{ type: 'Deluxe Room', count: 1, rate: 2500 }],
     checkIn: '',
     checkOut: '',
     adults: 1,
@@ -49,7 +53,10 @@ const ReservationReceiptPage: React.FC = () => {
     specialRequirements: '',
     specialRequirementsAmount: 0,
     earlyCheckinAmount: 0,
+    earlyCheckinTime: '',
     lateCheckoutAmount: 0,
+    lateCheckoutTime: '',
+    extraBedAmount: 0,
     stayCosyAmount: 0,
     checkInTime: '12:00 Noon',
     checkOutTime: '11:00 A.M',
@@ -72,15 +79,19 @@ const ReservationReceiptPage: React.FC = () => {
            formData.specialRequirementsAmount +
            formData.earlyCheckinAmount +
            formData.lateCheckoutAmount +
+           formData.extraBedAmount +
            formData.stayCosyAmount;
-  }, [formData.rooms, nights, formData.specialRequirementsAmount, formData.earlyCheckinAmount, formData.lateCheckoutAmount, formData.stayCosyAmount]);
+  }, [formData.rooms, nights, formData.specialRequirementsAmount, formData.earlyCheckinAmount, formData.lateCheckoutAmount, formData.extraBedAmount, formData.stayCosyAmount]);
 
   const balanceDue = useMemo(() => {
     return Math.max(0, (formData.totalTariff || autoTotalTariff) - formData.advance);
   }, [formData.totalTariff, autoTotalTariff, formData.advance]);
 
+  const fullGuestName = formatGuestNameWithTitle(formData.guestTitle, formData.guestName);
+
   const receiptData: ReceiptData = {
     ...formData,
+    guestName: fullGuestName || formData.guestName,
     numRooms: totalRoomsCount,
     roomType: formData.rooms[0]?.type || 'N/A',
     totalTariff: formData.totalTariff || autoTotalTariff,
@@ -119,7 +130,7 @@ const ReservationReceiptPage: React.FC = () => {
     try {
       // Map frontend fields to backend column names
       const payload = {
-        guest_name: formData.guestName,
+        guest_name: fullGuestName || formData.guestName,
         guest_email: formData.guestEmail,
         guest_phone: formData.guestPhone,
         check_in: formData.checkIn,
@@ -132,12 +143,16 @@ const ReservationReceiptPage: React.FC = () => {
         special_requirements: formData.specialRequirements,
         special_requirements_amount: formData.specialRequirementsAmount,
         early_checkin_amount: formData.earlyCheckinAmount,
+        early_checkin_time: formData.earlyCheckinTime,
         late_checkout_amount: formData.lateCheckoutAmount,
+        late_checkout_time: formData.lateCheckoutTime,
+        extra_bed_amount: formData.extraBedAmount,
         stay_cosy_amount: formData.stayCosyAmount,
         total_tariff: formData.totalTariff || autoTotalTariff,
         advance: formData.advance,
         check_in_time: formData.checkInTime,
         check_out_time: formData.checkOutTime,
+        location: formData.location,
         status: 'Upcoming'
       };
 
@@ -223,13 +238,24 @@ const ReservationReceiptPage: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="space-y-1.5">
                   <label className={labelCls}>Guest Full Name *</label>
-                  <input
-                    type="text" required
-                    placeholder="e.g. Gopi Kumar"
-                    className={inputCls}
-                    value={formData.guestName}
-                    onChange={e => setField('guestName', e.target.value)}
-                  />
+                  <div className="flex gap-2">
+                    <select
+                      aria-label="Title"
+                      className="bg-background border-none rounded-xl py-3.5 px-3 text-sm font-bold text-primary focus:ring-2 focus:ring-elegant-gold shrink-0"
+                      value={formData.guestTitle}
+                      onChange={e => setField('guestTitle', e.target.value)}
+                    >
+                      <option value="Mr.">Mr.</option>
+                      <option value="Ms.">Ms.</option>
+                    </select>
+                    <input
+                      type="text" required
+                      placeholder="e.g. Gopi Kumar"
+                      className={inputCls}
+                      value={formData.guestName}
+                      onChange={e => setField('guestName', e.target.value)}
+                    />
+                  </div>
                 </div>
                 <div className="space-y-1.5">
                   <label className={labelCls}>Phone Number *</label>
@@ -262,57 +288,61 @@ const ReservationReceiptPage: React.FC = () => {
 
             {/* Stay Information */}
             <div className="space-y-5">
-              <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
-                <Calendar className="w-4 h-4 text-elegant-gold" />
-                <h3 className="text-xs font-black text-primary uppercase tracking-widest">Stay Information</h3>
+              <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-elegant-gold" />
+                  <h3 className="text-xs font-black text-primary uppercase tracking-widest">Stay Information</h3>
+                </div>
+                <select
+                  aria-label="Branch Location"
+                  className="bg-background border border-border-subtle rounded-lg py-1.5 px-3 text-xs font-bold text-primary focus:ring-2 focus:ring-elegant-gold"
+                  value={formData.location}
+                  onChange={e => setField('location', e.target.value)}
+                >
+                  <option value="Chennai">Chennai</option>
+                  <option value="Ooty">Ooty</option>
+                </select>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {/* Check-in Date */}
                 <div className="space-y-1.5">
                   <label className={labelCls}>Check-In Date *</label>
-                  <input
-                    type="date" required
+                  <DateInput
+                    required
                     className={inputCls}
                     value={formData.checkIn}
-                    onChange={e => setField('checkIn', e.target.value)}
+                    onChange={val => setField('checkIn', val)}
                   />
                 </div>
                 {/* Check-out Date */}
                 <div className="space-y-1.5">
                   <label className={labelCls}>Check-Out Date *</label>
-                  <input
-                    type="date" required
+                  <DateInput
+                    required
+                    min={formData.checkIn || undefined}
                     className={inputCls}
                     value={formData.checkOut}
-                    onChange={e => setField('checkOut', e.target.value)}
+                    onChange={val => setField('checkOut', val)}
                   />
                 </div>
                 {/* Check-in Time */}
                 <div className="space-y-1.5">
                   <label className={labelCls}>Check-In Time</label>
-                  <div className="relative">
-                    <Clock className="absolute left-4 top-1/2 -translate-y-1/2 text-soft-slate w-4 h-4" />
-                    <input
-                      type="text"
-                      placeholder="12:00 Noon"
-                      className={`${inputCls} pl-11`}
-                      value={formData.checkInTime}
-                      onChange={e => setField('checkInTime', e.target.value)}
-                    />
-                  </div>
+                  <TimePickerInput
+                    placeholder="12:00"
+                    className={inputCls}
+                    value={formData.checkInTime}
+                    onChange={val => setField('checkInTime', val)}
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <label className={labelCls}>Check-Out Time</label>
-                  <div className="relative">
-                    <Clock className="absolute left-4 top-1/2 -translate-y-1/2 text-soft-slate w-4 h-4" />
-                    <input
-                      type="text"
-                      placeholder="11:00 A.M"
-                      className={`${inputCls} pl-11`}
-                      value={formData.checkOutTime}
-                      onChange={e => setField('checkOutTime', e.target.value)}
-                    />
-                  </div>
+                  <TimePickerInput
+                    placeholder="11:00"
+                    className={inputCls}
+                    value={formData.checkOutTime}
+                    onChange={val => setField('checkOutTime', val)}
+                  />
                 </div>
                 {/* Multiple Room Selection */}
                 <div className="md:col-span-2 space-y-4">
@@ -423,12 +453,41 @@ const ReservationReceiptPage: React.FC = () => {
                   />
                 </div>
                 <div className="space-y-1.5">
+                  <label className={labelCls}>Early Check-in Time</label>
+                  <TimePickerInput
+                    allowClear
+                    placeholder="09:00"
+                    className={inputCls}
+                    value={formData.earlyCheckinTime}
+                    onChange={val => setField('earlyCheckinTime', val)}
+                  />
+                </div>
+                <div className="space-y-1.5">
                   <label className={labelCls}>Late Check-out (₹)</label>
                   <input
                     type="number"
                     className={inputCls}
                     value={formData.lateCheckoutAmount}
                     onChange={e => setField('lateCheckoutAmount', parseInt(e.target.value) || 0)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className={labelCls}>Late Check-out Time</label>
+                  <TimePickerInput
+                    allowClear
+                    placeholder="14:00"
+                    className={inputCls}
+                    value={formData.lateCheckoutTime}
+                    onChange={val => setField('lateCheckoutTime', val)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className={labelCls}>Extra Bed Amount (₹)</label>
+                  <input
+                    type="number"
+                    className={inputCls}
+                    value={formData.extraBedAmount}
+                    onChange={e => setField('extraBedAmount', parseInt(e.target.value) || 0)}
                   />
                 </div>
                 <div className="space-y-1.5">

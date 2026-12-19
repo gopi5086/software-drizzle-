@@ -19,12 +19,17 @@ interface Reservation {
   special_requirements?: string;
   special_requirements_amount?: number;
   early_checkin_amount?: number;
+  early_checkin_time?: string;
   late_checkout_amount?: number;
+  late_checkout_time?: string;
+  extra_bed_amount?: number;
   total_tariff: number;
   advance: number;
   status: string;
   created_at: string;
   stay_cosy_amount?: number;
+  breakfast?: string;
+  breakfast_amount?: number;
   check_in_time?: string;
   check_out_time?: string;
   location?: string;
@@ -101,13 +106,21 @@ const BookingInvoicePage: React.FC = () => {
     specialRequirements: res.special_requirements,
     specialRequirementsAmount: Number(res.special_requirements_amount || 0),
     earlyCheckinAmount: Number(res.early_checkin_amount || 0),
+    earlyCheckinTime: res.early_checkin_time,
     lateCheckoutAmount: Number(res.late_checkout_amount || 0),
+    lateCheckoutTime: res.late_checkout_time,
+    extraBed: Number(res.extra_bed_amount || 0) > 0,
+    extraBedAmount: Number(res.extra_bed_amount || 0),
     stayCosyAmount: Number(res.stay_cosy_amount || 0),
+    breakfast: res.breakfast,
+    breakfastAmount: Number(res.breakfast_amount || 0),
     totalTariff: Number(res.total_tariff),
     advance: Number(res.advance),
     balanceDue: Number(res.total_tariff) - Number(res.advance),
     checkInTime: res.check_in_time,
     checkOutTime: res.check_out_time,
+    status: res.status,
+    created_at: res.created_at,
     location: res.location || 'Ooty',
   };
 

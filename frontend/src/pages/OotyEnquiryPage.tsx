@@ -23,6 +23,9 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import api from '../api/axios';
 import UnifiedInvoice, { type UnifiedInvoiceData } from '../components/UnifiedInvoice';
+import DateInput, { formatDisplayDateDDMMYYYY } from '../components/DateInput';
+import TimePickerInput from '../components/TimePickerInput';
+import { splitGuestNameTitle, formatGuestNameWithTitle, normalizeMealPlan, type GuestTitle } from '../utils/guestName';
 
 const OotyEnquiryPage: React.FC = () => {
   const navigate = useNavigate();
@@ -35,6 +38,7 @@ const OotyEnquiryPage: React.FC = () => {
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
 
   const [formData, setFormData] = useState({
+    guestTitle: 'Mr.' as GuestTitle,
     guestName: '',
     guestPhone: '',
     guestEmail: '',
@@ -47,14 +51,16 @@ const OotyEnquiryPage: React.FC = () => {
     checkInTime: '12:00 Noon',
     checkOutTime: '11:00 A.M',
     rooms: [{ type: 'Std Room', count: 1, rate: 2500 }],
-    breakfast: 'Breakfast',
+    breakfast: 'Breakfast Included',
     breakfastAmount: 0,
     extraBed: false,
     extraBedAmount: 0,
     specialRequirements: '',
     specialRequirementsAmount: 0,
     earlyCheckinAmount: 0,
+    earlyCheckinTime: '',
     lateCheckoutAmount: 0,
+    lateCheckoutTime: '',
     advance: 0,
     status: 'Enquiry',
     bookedBy: 'Direct',
@@ -82,27 +88,43 @@ const OotyEnquiryPage: React.FC = () => {
           parsedRooms = [{ type: data.room_type, count: Number(data.num_rooms) || 1, rate: Number(data.total_tariff || 2500) }];
         }
 
+        const toDateInput = (val: string) => {
+          if (!val) return '';
+          if (/^\d{4}-\d{2}-\d{2}$/.test(val.trim())) return val.trim();
+          const d = new Date(val);
+          if (isNaN(d.getTime())) return '';
+          const y = d.getFullYear();
+          const m = String(d.getMonth() + 1).padStart(2, '0');
+          const day = String(d.getDate()).padStart(2, '0');
+          return `${y}-${m}-${day}`;
+        };
+
+        const parsedGuest = splitGuestNameTitle(data.guest_name);
+
         setFormData({
-          guestName: data.guest_name || '',
+          guestTitle: parsedGuest.title,
+          guestName: parsedGuest.name,
           guestPhone: data.guest_phone || '',
           guestEmail: data.guest_email || '',
           address: data.address || '',
           idProof: data.id_proof || '',
           adults: Number(data.adults) || 1,
           children: Number(data.children) || 0,
-          checkIn: data.check_in ? new Date(data.check_in).toISOString().split('T')[0] : '',
-          checkOut: data.check_out ? new Date(data.check_out).toISOString().split('T')[0] : '',
+          checkIn: toDateInput(data.check_in),
+          checkOut: toDateInput(data.check_out),
           checkInTime: data.check_in_time || '12:00 Noon',
           checkOutTime: data.check_out_time || '11:00 A.M',
           rooms: parsedRooms,
-          breakfast: data.breakfast || 'Breakfast',
+          breakfast: normalizeMealPlan(data.breakfast || 'Breakfast Included'),
           breakfastAmount: Number(data.breakfast_amount) || 0,
-          extraBed: Boolean(data.extra_bed || data.extraBed),
+          extraBed: Boolean(data.extra_bed || data.extraBed || Number(data.extra_bed_amount) > 0),
           extraBedAmount: Number(data.extra_bed_amount || data.extraBedAmount || 0),
           specialRequirements: data.special_requirements || '',
           specialRequirementsAmount: Number(data.special_requirements_amount) || 0,
           earlyCheckinAmount: Number(data.early_checkin_amount) || 0,
+          earlyCheckinTime: data.early_checkin_time || '',
           lateCheckoutAmount: Number(data.late_checkout_amount) || 0,
+          lateCheckoutTime: data.late_checkout_time || '',
           advance: Number(data.advance) || 0,
           status: data.status || 'Enquiry',
           bookedBy: data.booked_by || 'Direct',
@@ -155,8 +177,10 @@ const OotyEnquiryPage: React.FC = () => {
 
   const balanceDue = useMemo(() => totalCost - Number(formData.advance || 0), [totalCost, formData.advance]);
 
+  const fullGuestName = formatGuestNameWithTitle(formData.guestTitle, formData.guestName);
+
   const invoiceData: UnifiedInvoiceData = {
-    guestName: formData.guestName || 'Guest',
+    guestName: fullGuestName || 'Guest',
     guestPhone: formData.guestPhone,
     guestEmail: formData.guestEmail,
     checkIn: formData.checkIn,
@@ -173,7 +197,9 @@ const OotyEnquiryPage: React.FC = () => {
     specialRequirements: formData.specialRequirements,
     specialRequirementsAmount: Number(formData.specialRequirementsAmount || 0),
     earlyCheckinAmount: Number(formData.earlyCheckinAmount || 0),
+    earlyCheckinTime: formData.earlyCheckinTime,
     lateCheckoutAmount: Number(formData.lateCheckoutAmount || 0),
+    lateCheckoutTime: formData.lateCheckoutTime,
     extraBed: formData.extraBed || extraBedCharge > 0,
     extraBedAmount: extraBedCharge,
     totalTariff: totalCost,
@@ -211,9 +237,11 @@ const OotyEnquiryPage: React.FC = () => {
     try {
       const res = await api.get(`/customers/phone/${phone}`);
       if (res.data) {
+        const parsedGuest = splitGuestNameTitle(res.data.full_name);
         setFormData(prev => ({
           ...prev,
-          guestName: res.data.full_name || prev.guestName,
+          guestTitle: parsedGuest.name ? parsedGuest.title : prev.guestTitle,
+          guestName: parsedGuest.name || prev.guestName,
           guestEmail: res.data.email || prev.guestEmail,
           address: res.data.address || prev.address,
           idProof: res.data.id_proof || prev.idProof,
@@ -237,7 +265,7 @@ const OotyEnquiryPage: React.FC = () => {
     setSaving(true);
     try {
       const payload = {
-        guest_name: formData.guestName,
+        guest_name: fullGuestName || formData.guestName,
         guest_email: formData.guestEmail,
         guest_phone: formData.guestPhone,
         check_in: formData.checkIn,
@@ -250,8 +278,11 @@ const OotyEnquiryPage: React.FC = () => {
         special_requirements: formData.specialRequirements,
         special_requirements_amount: formData.specialRequirementsAmount,
         early_checkin_amount: formData.earlyCheckinAmount,
+        early_checkin_time: formData.earlyCheckinTime,
         late_checkout_amount: formData.lateCheckoutAmount,
-        stay_cosy_amount: stayCost,
+        late_checkout_time: formData.lateCheckoutTime,
+        extra_bed_amount: extraBedCharge,
+        stay_cosy_amount: 0,
         total_tariff: totalCost,
         advance: formData.advance,
         check_in_time: formData.checkInTime,
@@ -298,10 +329,10 @@ const OotyEnquiryPage: React.FC = () => {
             </div>
             <div className="grid grid-cols-2 gap-3 text-sm mb-6">
               {[
-                ['Guest', formData.guestName],
+                ['Guest', fullGuestName || formData.guestName],
                 ['Phone', formData.guestPhone],
-                ['Check-In', formData.checkIn],
-                ['Check-Out', formData.checkOut],
+                ['Check-In', formatDisplayDateDDMMYYYY(formData.checkIn)],
+                ['Check-Out', formatDisplayDateDDMMYYYY(formData.checkOut)],
                 ['Rooms', `${totalRooms} room(s)`],
                 ['Nights', nights.toString()],
               ].map(([label, val]) => (
@@ -437,14 +468,25 @@ const OotyEnquiryPage: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="space-y-2">
                 <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Guest Full Name *</label>
-                <input
-                  required
-                  type="text"
-                  placeholder="e.g. Rajesh Kumar"
-                  className="w-full bg-gray-50 border border-gray-100 rounded-xl py-4 px-5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
-                  value={formData.guestName}
-                  onChange={e => setFormData(p => ({ ...p, guestName: e.target.value }))}
-                />
+                <div className="flex gap-2">
+                  <select
+                    aria-label="Title"
+                    className="bg-gray-50 border border-gray-100 rounded-xl py-4 px-3 text-sm font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-400 shrink-0"
+                    value={formData.guestTitle}
+                    onChange={e => setFormData(p => ({ ...p, guestTitle: e.target.value as GuestTitle }))}
+                  >
+                    <option value="Mr.">Mr.</option>
+                    <option value="Ms.">Ms.</option>
+                  </select>
+                  <input
+                    required
+                    type="text"
+                    placeholder="e.g. Rajesh Kumar"
+                    className="w-full bg-gray-50 border border-gray-100 rounded-xl py-4 px-5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    value={formData.guestName}
+                    onChange={e => setFormData(p => ({ ...p, guestName: e.target.value }))}
+                  />
+                </div>
               </div>
               <div className="space-y-2">
                 <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Phone Number *</label>
@@ -519,38 +561,39 @@ const OotyEnquiryPage: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="space-y-2">
                 <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Check-In Date *</label>
-                <input
-                  required type="date"
+                <DateInput
+                  required
                   className="w-full bg-gray-50 border border-gray-100 rounded-xl py-4 px-5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
                   value={formData.checkIn}
-                  onChange={e => setFormData(p => ({ ...p, checkIn: e.target.value }))}
+                  onChange={val => setFormData(p => ({ ...p, checkIn: val }))}
                 />
               </div>
               <div className="space-y-2">
                 <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Check-Out Date *</label>
-                <input
-                  required type="date"
+                <DateInput
+                  required
+                  min={formData.checkIn || undefined}
                   className="w-full bg-gray-50 border border-gray-100 rounded-xl py-4 px-5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
                   value={formData.checkOut}
-                  onChange={e => setFormData(p => ({ ...p, checkOut: e.target.value }))}
+                  onChange={val => setFormData(p => ({ ...p, checkOut: val }))}
                 />
               </div>
               <div className="space-y-2">
                 <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Check-In Time</label>
-                <input
-                  type="text" placeholder="12:00 Noon"
+                <TimePickerInput
+                  placeholder="12:00"
                   className="w-full bg-gray-50 border border-gray-100 rounded-xl py-4 px-5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
                   value={formData.checkInTime}
-                  onChange={e => setFormData(p => ({ ...p, checkInTime: e.target.value }))}
+                  onChange={val => setFormData(p => ({ ...p, checkInTime: val }))}
                 />
               </div>
               <div className="space-y-2">
                 <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Check-Out Time</label>
-                <input
-                  type="text" placeholder="11:00 A.M"
+                <TimePickerInput
+                  placeholder="11:00"
                   className="w-full bg-gray-50 border border-gray-100 rounded-xl py-4 px-5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
                   value={formData.checkOutTime}
-                  onChange={e => setFormData(p => ({ ...p, checkOutTime: e.target.value }))}
+                  onChange={val => setFormData(p => ({ ...p, checkOutTime: val }))}
                 />
               </div>
               <div className="space-y-2">
@@ -653,7 +696,7 @@ const OotyEnquiryPage: React.FC = () => {
                   value={formData.breakfast}
                   onChange={e => setFormData(p => ({ ...p, breakfast: e.target.value }))}
                 >
-                  <option value="Breakfast">Breakfast</option>
+                  <option value="Breakfast Included">Breakfast Included</option>
                   <option value="No Breakfast">No Breakfast</option>
                   <option value="MAP">MAP</option>
                 </select>
@@ -669,6 +712,16 @@ const OotyEnquiryPage: React.FC = () => {
                 />
               </div>
               <div className="space-y-2">
+                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Early Check-in Time</label>
+                <TimePickerInput
+                  allowClear
+                  placeholder="09:00"
+                  className="w-full bg-gray-50 border border-gray-100 rounded-xl py-4 px-5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  value={formData.earlyCheckinTime}
+                  onChange={val => setFormData(p => ({ ...p, earlyCheckinTime: val }))}
+                />
+              </div>
+              <div className="space-y-2">
                 <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Late Check-out Amount (₹)</label>
                 <input
                   type="number" min="0" placeholder="0"
@@ -676,6 +729,16 @@ const OotyEnquiryPage: React.FC = () => {
                   value={formData.lateCheckoutAmount === 0 ? '' : formData.lateCheckoutAmount}
                   onFocus={e => e.target.select()}
                   onChange={e => setFormData(p => ({ ...p, lateCheckoutAmount: e.target.value === '' ? 0 : parseFloat(e.target.value) || 0 }))}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Late Check-out Time</label>
+                <TimePickerInput
+                  allowClear
+                  placeholder="14:00"
+                  className="w-full bg-gray-50 border border-gray-100 rounded-xl py-4 px-5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  value={formData.lateCheckoutTime}
+                  onChange={val => setFormData(p => ({ ...p, lateCheckoutTime: val }))}
                 />
               </div>
               <div className="space-y-2">
@@ -785,11 +848,15 @@ const OotyEnquiryPage: React.FC = () => {
                 <span className="font-bold">₹ {stayCost.toLocaleString()}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/80 font-medium">Early Checkin</span>
+                <span className="text-white/80 font-medium">
+                  Early Checkin{formData.earlyCheckinTime ? ` (${formData.earlyCheckinTime})` : ''}
+                </span>
                 <span className="font-bold">₹ {(Number(formData.earlyCheckinAmount) || 0).toLocaleString()}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-white/80 font-medium">Late Checkout</span>
+                <span className="text-white/80 font-medium">
+                  Late Checkout{formData.lateCheckoutTime ? ` (${formData.lateCheckoutTime})` : ''}
+                </span>
                 <span className="font-bold">₹ {(Number(formData.lateCheckoutAmount) || 0).toLocaleString()}</span>
               </div>
               <div className="flex justify-between">

@@ -38,8 +38,13 @@ interface Reservation {
   special_requirements?: string;
   special_requirements_amount?: number;
   early_checkin_amount?: number;
+  early_checkin_time?: string;
   late_checkout_amount?: number;
+  late_checkout_time?: string;
+  extra_bed_amount?: number;
   stay_cosy_amount?: number;
+  breakfast?: string;
+  breakfast_amount?: number;
   check_in_time?: string;
   check_out_time?: string;
   location?: string;
@@ -153,20 +158,19 @@ const Reservations: React.FC = () => {
     }
   };
 
-  const viewReceipt = (res: Reservation) => {
+  const buildReceiptData = (res: Reservation): ReceiptData => {
     let parsedRooms = [];
-    try { 
-      // If room_details is a JSON string, parse it.
+    try {
       if (typeof res.room_details === 'string') {
         parsedRooms = JSON.parse(res.room_details);
       } else if (Array.isArray(res.room_details)) {
         parsedRooms = res.room_details;
       }
     } catch (e) {
-      console.warn("Could not parse room_details", e);
+      console.warn('Could not parse room_details', e);
     }
-    
-    setReceiptModalData({
+
+    return {
       guestName: res.guest_name,
       guestPhone: res.guest_phone,
       guestEmail: res.guest_email,
@@ -176,8 +180,13 @@ const Reservations: React.FC = () => {
       specialRequirements: res.special_requirements,
       specialRequirementsAmount: Number(res.special_requirements_amount || 0),
       earlyCheckinAmount: Number(res.early_checkin_amount || 0),
+      earlyCheckinTime: res.early_checkin_time,
       lateCheckoutAmount: Number(res.late_checkout_amount || 0),
+      lateCheckoutTime: res.late_checkout_time,
+      extraBedAmount: Number(res.extra_bed_amount || 0),
       stayCosyAmount: Number(res.stay_cosy_amount || 0),
+      breakfast: res.breakfast,
+      breakfastAmount: Number(res.breakfast_amount || 0),
       checkIn: res.check_in,
       checkOut: res.check_out,
       adults: res.adults,
@@ -188,8 +197,12 @@ const Reservations: React.FC = () => {
       checkInTime: res.check_in_time || '12:00 Noon',
       checkOutTime: res.check_out_time || '11:00 A.M',
       created_at: res.created_at,
-      location: res.location || 'Ooty'
-    });
+      location: res.location || 'Ooty',
+    };
+  };
+
+  const viewReceipt = (res: Reservation) => {
+    setReceiptModalData(buildReceiptData(res));
     setSelectedReservationId(res.id);
   };
 
@@ -246,30 +259,7 @@ const Reservations: React.FC = () => {
   };
 
   const handleRowDownloadReceipt = async (res: Reservation) => {
-    const receiptData: ReceiptData = {
-      guestName: res.guest_name,
-      guestPhone: res.guest_phone,
-      guestEmail: res.guest_email,
-      roomType: res.room_type,
-      numRooms: res.num_rooms,
-      rooms: Array.isArray(res.room_details) ? res.room_details : [],
-      specialRequirements: res.special_requirements,
-      specialRequirementsAmount: Number(res.special_requirements_amount || 0),
-      earlyCheckinAmount: Number(res.early_checkin_amount || 0),
-      lateCheckoutAmount: Number(res.late_checkout_amount || 0),
-      stayCosyAmount: Number(res.stay_cosy_amount || 0),
-      checkIn: res.check_in,
-      checkOut: res.check_out,
-      adults: res.adults,
-      children: res.children,
-      totalTariff: Number(res.total_tariff),
-      advance: Number(res.advance || 0),
-      balanceDue: Math.max(0, Number(res.total_tariff) - Number(res.advance || 0)),
-      checkInTime: res.check_in_time || '12:00 Noon',
-      checkOutTime: res.check_out_time || '11:00 A.M',
-      created_at: res.created_at,
-      location: res.location || 'Ooty',
-    };
+    const receiptData = buildReceiptData(res);
 
     const toastId = toast.loading('Preparing receipt download...');
     try {
@@ -294,30 +284,7 @@ const Reservations: React.FC = () => {
   };
 
   const handleRowWhatsAppReceipt = async (res: Reservation) => {
-    const receiptData: ReceiptData = {
-      guestName: res.guest_name,
-      guestPhone: res.guest_phone,
-      guestEmail: res.guest_email,
-      roomType: res.room_type,
-      numRooms: res.num_rooms,
-      rooms: Array.isArray(res.room_details) ? res.room_details : [],
-      specialRequirements: res.special_requirements,
-      specialRequirementsAmount: Number(res.special_requirements_amount || 0),
-      earlyCheckinAmount: Number(res.early_checkin_amount || 0),
-      lateCheckoutAmount: Number(res.late_checkout_amount || 0),
-      stayCosyAmount: Number(res.stay_cosy_amount || 0),
-      checkIn: res.check_in,
-      checkOut: res.check_out,
-      adults: res.adults,
-      children: res.children,
-      totalTariff: Number(res.total_tariff),
-      advance: Number(res.advance || 0),
-      balanceDue: Math.max(0, Number(res.total_tariff) - Number(res.advance || 0)),
-      checkInTime: res.check_in_time || '12:00 Noon',
-      checkOutTime: res.check_out_time || '11:00 A.M',
-      created_at: res.created_at,
-      location: res.location || 'Ooty',
-    };
+    const receiptData = buildReceiptData(res);
 
     let phone = (res.guest_phone || '').replace(/[\s\-\(\)]/g, '');
     if (phone.startsWith('+')) {

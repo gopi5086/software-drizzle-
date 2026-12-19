@@ -40,6 +40,7 @@ let dbConfig = {
   password: process.env.DB_PASSWORD !== undefined ? process.env.DB_PASSWORD : defaultDbConfig.password,
   database: (process.env.DB_NAME || defaultDbConfig.database).trim(),
   port: Number(process.env.DB_PORT) || defaultDbConfig.port,
+  dateStrings: ['DATE'],
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
@@ -218,7 +219,10 @@ const initDB = async () => {
         special_requirements TEXT,
         special_requirements_amount DECIMAL(10,2) DEFAULT 0,
         early_checkin_amount DECIMAL(10,2) DEFAULT 0,
+        early_checkin_time VARCHAR(50) DEFAULT NULL,
         late_checkout_amount DECIMAL(10,2) DEFAULT 0,
+        late_checkout_time VARCHAR(50) DEFAULT NULL,
+        extra_bed_amount DECIMAL(10,2) DEFAULT 0,
         stay_cosy_amount DECIMAL(10,2) DEFAULT 0,
         total_tariff DECIMAL(10,2),
         advance DECIMAL(10,2),
@@ -252,7 +256,10 @@ const initDB = async () => {
         special_requirements TEXT,
         special_requirements_amount DECIMAL(10,2) DEFAULT 0,
         early_checkin_amount DECIMAL(10,2) DEFAULT 0,
+        early_checkin_time VARCHAR(50) DEFAULT NULL,
         late_checkout_amount DECIMAL(10,2) DEFAULT 0,
+        late_checkout_time VARCHAR(50) DEFAULT NULL,
+        extra_bed_amount DECIMAL(10,2) DEFAULT 0,
         stay_cosy_amount DECIMAL(10,2) DEFAULT 0,
         total_tariff DECIMAL(10,2),
         advance DECIMAL(10,2) DEFAULT 0,
@@ -285,7 +292,13 @@ const initDB = async () => {
     await safeAlter("ALTER TABLE reservations ADD COLUMN check_out_time VARCHAR(20) DEFAULT '11:00 A.M'");
     await safeAlter("ALTER TABLE reservations ADD COLUMN breakfast VARCHAR(255) DEFAULT 'Breakfast Included'");
     await safeAlter("ALTER TABLE reservations ADD COLUMN breakfast_amount DECIMAL(10,2) DEFAULT 0.00");
+    await safeAlter("ALTER TABLE reservations ADD COLUMN extra_bed_amount DECIMAL(10,2) DEFAULT 0");
+    await safeAlter("ALTER TABLE reservations ADD COLUMN early_checkin_time VARCHAR(50) DEFAULT NULL");
+    await safeAlter("ALTER TABLE reservations ADD COLUMN late_checkout_time VARCHAR(50) DEFAULT NULL");
     await safeAlter("ALTER TABLE reservations ADD COLUMN created_by INT");
+    await safeAlter("ALTER TABLE enquiries ADD COLUMN extra_bed_amount DECIMAL(10,2) DEFAULT 0");
+    await safeAlter("ALTER TABLE enquiries ADD COLUMN early_checkin_time VARCHAR(50) DEFAULT NULL");
+    await safeAlter("ALTER TABLE enquiries ADD COLUMN late_checkout_time VARCHAR(50) DEFAULT NULL");
     await safeAlter("ALTER TABLE enquiries ADD COLUMN comments TEXT");
     await safeAlter("ALTER TABLE enquiries ADD COLUMN booked_by VARCHAR(50) DEFAULT 'Direct'");
     await safeAlter("ALTER TABLE enquiries ADD COLUMN reservation_id INT DEFAULT NULL");

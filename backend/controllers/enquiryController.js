@@ -47,7 +47,8 @@ exports.createEnquiry = async (req, res) => {
     guest_name, guest_email, guest_phone, check_in, check_out, 
     adults, children, room_type, num_rooms, room_details, 
     special_requirements, special_requirements_amount, 
-    early_checkin_amount, late_checkout_amount, stay_cosy_amount,
+    early_checkin_amount, early_checkin_time, late_checkout_amount, late_checkout_time,
+    extra_bed_amount, stay_cosy_amount,
     total_tariff, advance, check_in_time, check_out_time, address, id_proof,
     breakfast, breakfast_amount, location, status, booked_by, comments
   } = req.body;
@@ -58,16 +59,18 @@ exports.createEnquiry = async (req, res) => {
         guest_name, guest_email, guest_phone, check_in, check_out, 
         adults, children, room_type, num_rooms, room_details,
         special_requirements, special_requirements_amount,
-        early_checkin_amount, late_checkout_amount, stay_cosy_amount,
+        early_checkin_amount, early_checkin_time, late_checkout_amount, late_checkout_time,
+        extra_bed_amount, stay_cosy_amount,
         total_tariff, advance, check_in_time, check_out_time, created_by,
         address, id_proof, breakfast, breakfast_amount, location, status, booked_by, comments
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         guest_name, guest_email || null, guest_phone, formatDateForDB(check_in), formatDateForDB(check_out), 
         adults || 1, children || 0, room_type, num_rooms || 1, 
         room_details ? (typeof room_details === 'string' ? room_details : JSON.stringify(room_details)) : null,
         special_requirements || null, special_requirements_amount || 0,
-        early_checkin_amount || 0, late_checkout_amount || 0, stay_cosy_amount || 0,
+        early_checkin_amount || 0, early_checkin_time || null, late_checkout_amount || 0, late_checkout_time || null,
+        extra_bed_amount || 0, stay_cosy_amount || 0,
         total_tariff || 0, advance || 0, 
         check_in_time || '12:00 Noon', 
         check_out_time || '11:00 A.M',
@@ -150,6 +153,7 @@ exports.convertEnquiryToReservation = async (req, res) => {
     const specialReqAmount = Number(enq.special_requirements_amount) || 0;
     const earlyCheckinAmount = Number(enq.early_checkin_amount) || 0;
     const lateCheckoutAmount = Number(enq.late_checkout_amount) || 0;
+    const extraBedAmount = Number(enq.extra_bed_amount) || 0;
     const stayCosyAmount = Number(enq.stay_cosy_amount) || 0;
     const totalTariff = Number(enq.total_tariff) || 0;
     const advance = Number(enq.advance) || 0;
@@ -160,10 +164,11 @@ exports.convertEnquiryToReservation = async (req, res) => {
         guest_name, guest_email, guest_phone, check_in, check_out, 
         adults, children, room_type, num_rooms, room_details,
         special_requirements, special_requirements_amount,
-        early_checkin_amount, late_checkout_amount, stay_cosy_amount,
+        early_checkin_amount, early_checkin_time, late_checkout_amount, late_checkout_time,
+        extra_bed_amount, stay_cosy_amount,
         total_tariff, advance, check_in_time, check_out_time, created_by,
         address, id_proof, breakfast, breakfast_amount, location, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         enq.guest_name || 'Guest',
         enq.guest_email || null,
@@ -178,7 +183,10 @@ exports.convertEnquiryToReservation = async (req, res) => {
         enq.special_requirements || null,
         specialReqAmount,
         earlyCheckinAmount,
+        enq.early_checkin_time || null,
         lateCheckoutAmount,
+        enq.late_checkout_time || null,
+        extraBedAmount,
         stayCosyAmount,
         totalTariff,
         advance,
@@ -239,7 +247,8 @@ exports.updateEnquiry = async (req, res) => {
     guest_name, guest_email, guest_phone, check_in, check_out,
     adults, children, room_type, num_rooms, room_details,
     special_requirements, special_requirements_amount,
-    early_checkin_amount, late_checkout_amount, stay_cosy_amount,
+    early_checkin_amount, early_checkin_time, late_checkout_amount, late_checkout_time,
+    extra_bed_amount, stay_cosy_amount,
     total_tariff, advance, check_in_time, check_out_time, address, id_proof,
     breakfast, breakfast_amount, location, status, booked_by, comments
   } = req.body;
@@ -250,7 +259,8 @@ exports.updateEnquiry = async (req, res) => {
         guest_name = ?, guest_email = ?, guest_phone = ?, check_in = ?, check_out = ?,
         adults = ?, children = ?, room_type = ?, num_rooms = ?, room_details = ?,
         special_requirements = ?, special_requirements_amount = ?,
-        early_checkin_amount = ?, late_checkout_amount = ?, stay_cosy_amount = ?,
+        early_checkin_amount = ?, early_checkin_time = ?, late_checkout_amount = ?, late_checkout_time = ?,
+        extra_bed_amount = ?, stay_cosy_amount = ?,
         total_tariff = ?, advance = ?, check_in_time = ?, check_out_time = ?,
         address = ?, id_proof = ?, breakfast = ?, breakfast_amount = ?,
         location = ?, status = ?, booked_by = ?, comments = ?
@@ -260,7 +270,8 @@ exports.updateEnquiry = async (req, res) => {
         adults || 1, children || 0, room_type, num_rooms || 1,
         room_details ? (typeof room_details === 'string' ? room_details : JSON.stringify(room_details)) : null,
         special_requirements || null, special_requirements_amount || 0,
-        early_checkin_amount || 0, late_checkout_amount || 0, stay_cosy_amount || 0,
+        early_checkin_amount || 0, early_checkin_time || null, late_checkout_amount || 0, late_checkout_time || null,
+        extra_bed_amount || 0, stay_cosy_amount || 0,
         total_tariff || 0, advance || 0,
         check_in_time || '12:00 Noon', check_out_time || '11:00 A.M',
         address || null, id_proof || null,
