@@ -17,7 +17,13 @@ import { toast } from 'sonner';
 import api from '../api/axios';
 import ReservationReceipt, { type ReceiptData } from '../components/ReservationReceipt';
 import LocationPickerModal from '../components/LocationPickerModal';
-import { captureReceiptAsBlob, sendReceiptViaWhatsApp } from '../utils/invoiceCapture';
+import {
+  captureReceiptAsBlob,
+  downloadBlobFile,
+  formatWhatsAppPhone,
+  openWhatsAppPlaceholder,
+  sendReceiptViaWhatsApp,
+} from '../utils/invoiceCapture';
 
 interface Reservation {
   id: number;
@@ -235,26 +241,52 @@ const Reservations: React.FC = () => {
   const handleWhatsAppReceipt = async () => {
     if (!receiptModalData || !selectedReservationId) return;
 
-    let phone = (receiptModalData.guestPhone || '').replace(/[\s\-\(\)]/g, '');
-    if (phone.startsWith('+')) {
-      phone = phone.slice(1);
-    } else if (phone.length === 10) {
-      phone = '91' + phone;
-    }
-
+    const phone = formatWhatsAppPhone(receiptModalData.guestPhone);
     if (!phone) {
-      toast.error('This guest has no phone number to send the receipt to.');
+      toast.error('This guest has no valid phone number to send the receipt to.');
       return;
     }
 
+    const preOpenedWindow = openWhatsAppPlaceholder();
     const receiptNo = `RCP-${String(selectedReservationId).padStart(4, '0')}`;
-    const toastId = toast.loading('Capturing receipt image...');
-    const result = await sendReceiptViaWhatsApp(receiptModalData, receiptNo, phone);
+    const toastId = toast.loading('Generating receipt PDF...');
+    const result = await sendReceiptViaWhatsApp(receiptModalData, receiptNo, phone, preOpenedWindow);
 
-    if (result.success) {
-      toast.success('✅ Receipt image downloaded! WhatsApp is opening to the customer’s chat.', { id: toastId, duration: 7000 });
+    if (result.cancelled) {
+      toast.info('Sharing cancelled.', { id: toastId });
+    } else if (result.success) {
+      if (result.method === 'web-share') {
+        toast.success('Share sheet opened — select WhatsApp to share the receipt PDF.', {
+          id: toastId,
+          duration: 6000,
+        });
+      } else if (result.popupBlocked && result.waUrl) {
+        toast.info('Popup was blocked. Click "Open WhatsApp" to continue.', {
+          id: toastId,
+          duration: 10000,
+          action: {
+            label: 'Open WhatsApp',
+            onClick: () => window.open(result.waUrl!, '_blank', 'noopener,noreferrer'),
+          },
+        });
+      } else {
+        toast.success(
+          `Receipt PDF downloaded and WhatsApp chat opened for ${receiptModalData.guestName || 'guest'} — attach the PDF and send.`,
+          {
+            id: toastId,
+            duration: 9000,
+            action:
+              result.pdfBlob && result.fileName
+                ? {
+                    label: 'Download Again',
+                    onClick: () => downloadBlobFile(result.pdfBlob!, result.fileName!),
+                  }
+                : undefined,
+          },
+        );
+      }
     } else {
-      toast.error('Failed to send receipt: ' + (result.error || 'Unknown error'), { id: toastId });
+      toast.error('Failed to prepare receipt: ' + (result.error || 'Unknown error'), { id: toastId });
     }
   };
 
@@ -284,28 +316,53 @@ const Reservations: React.FC = () => {
   };
 
   const handleRowWhatsAppReceipt = async (res: Reservation) => {
-    const receiptData = buildReceiptData(res);
-
-    let phone = (res.guest_phone || '').replace(/[\s\-\(\)]/g, '');
-    if (phone.startsWith('+')) {
-      phone = phone.slice(1);
-    } else if (phone.length === 10) {
-      phone = '91' + phone;
-    }
-
+    const phone = formatWhatsAppPhone(res.guest_phone);
     if (!phone) {
-      toast.error('This guest has no phone number to send the receipt to.');
+      toast.error('This guest has no valid phone number to send the receipt to.');
       return;
     }
 
+    const preOpenedWindow = openWhatsAppPlaceholder();
+    const receiptData = buildReceiptData(res);
     const receiptNo = `RCP-${String(res.id).padStart(4, '0')}`;
-    const toastId = toast.loading('Capturing receipt image...');
-    const result = await sendReceiptViaWhatsApp(receiptData, receiptNo, phone);
+    const toastId = toast.loading('Generating receipt PDF...');
+    const result = await sendReceiptViaWhatsApp(receiptData, receiptNo, phone, preOpenedWindow);
 
-    if (result.success) {
-      toast.success('✅ Receipt image downloaded! WhatsApp is opening to the customer’s chat.', { id: toastId, duration: 7000 });
+    if (result.cancelled) {
+      toast.info('Sharing cancelled.', { id: toastId });
+    } else if (result.success) {
+      if (result.method === 'web-share') {
+        toast.success('Share sheet opened — select WhatsApp to share the receipt PDF.', {
+          id: toastId,
+          duration: 6000,
+        });
+      } else if (result.popupBlocked && result.waUrl) {
+        toast.info('Popup was blocked. Click "Open WhatsApp" to continue.', {
+          id: toastId,
+          duration: 10000,
+          action: {
+            label: 'Open WhatsApp',
+            onClick: () => window.open(result.waUrl!, '_blank', 'noopener,noreferrer'),
+          },
+        });
+      } else {
+        toast.success(
+          `Receipt PDF downloaded and WhatsApp chat opened for ${res.guest_name || 'guest'} — attach the PDF and send.`,
+          {
+            id: toastId,
+            duration: 9000,
+            action:
+              result.pdfBlob && result.fileName
+                ? {
+                    label: 'Download Again',
+                    onClick: () => downloadBlobFile(result.pdfBlob!, result.fileName!),
+                  }
+                : undefined,
+          },
+        );
+      }
     } else {
-      toast.error('Failed to send receipt: ' + (result.error || 'Unknown error'), { id: toastId });
+      toast.error('Failed to prepare receipt: ' + (result.error || 'Unknown error'), { id: toastId });
     }
   };
 

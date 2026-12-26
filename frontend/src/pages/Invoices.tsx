@@ -18,7 +18,12 @@ import Modal from '../components/Modal';
 import api from '../api/axios';
 import { exportToCSV, exportToPDF, formatDate } from '../utils/export';
 import UnifiedInvoice, { type UnifiedInvoiceData } from '../components/UnifiedInvoice';
-import { sendInvoiceViaWhatsApp } from '../utils/invoiceCapture';
+import {
+  downloadBlobFile,
+  formatWhatsAppPhone,
+  openWhatsAppPlaceholder,
+  sendInvoiceViaWhatsApp,
+} from '../utils/invoiceCapture';
 
 interface Invoice {
   id: string;
@@ -167,21 +172,16 @@ const Invoices: React.FC = () => {
   };
 
   const handleWhatsAppInvoice = async (inv: Invoice) => {
+    const preOpenedWindow = openWhatsAppPlaceholder();
     const toastId = toast.loading('Fetching reservation data...');
     try {
       const res = await api.get(`/reservations/${inv.reservationId}`);
       const data = res.data;
 
-      // Format phone number
-      let phone = (data.guest_phone || '').replace(/[\s\-\(\)]/g, '');
-      if (phone.startsWith('+')) {
-        phone = phone.slice(1);
-      } else if (phone.length === 10) {
-        phone = '91' + phone;
-      }
-
+      const phone = formatWhatsAppPhone(data.guest_phone);
       if (!phone) {
-        toast.error('No phone number found for this guest', { id: toastId });
+        if (preOpenedWindow && !preOpenedWindow.closed) preOpenedWindow.close();
+        toast.error('No valid phone number found for this guest', { id: toastId });
         return;
       }
 
@@ -223,19 +223,48 @@ const Invoices: React.FC = () => {
         location: data.location || 'Ooty',
       };
 
-      toast.loading('Capturing invoice image...', { id: toastId });
-      const result = await sendInvoiceViaWhatsApp(invoiceData, invoiceNo, phone);
+      toast.loading('Generating invoice PDF...', { id: toastId });
+      const result = await sendInvoiceViaWhatsApp(invoiceData, invoiceNo, phone, preOpenedWindow);
 
-      if (result.success) {
-        toast.success(
-          '✅ Invoice image downloaded! WhatsApp is opening to the customer’s chat — tap 📎 to attach and send.',
-          { id: toastId, duration: 7000 }
-        );
+      if (result.cancelled) {
+        toast.info('Sharing cancelled.', { id: toastId });
+      } else if (result.success) {
+        if (result.method === 'web-share') {
+          toast.success('Share sheet opened — select WhatsApp to share the invoice PDF.', {
+            id: toastId,
+            duration: 6000,
+          });
+        } else if (result.popupBlocked && result.waUrl) {
+          toast.info('Popup was blocked. Click "Open WhatsApp" to continue.', {
+            id: toastId,
+            duration: 10000,
+            action: {
+              label: 'Open WhatsApp',
+              onClick: () => window.open(result.waUrl!, '_blank', 'noopener,noreferrer'),
+            },
+          });
+        } else {
+          toast.success(
+            `Invoice PDF downloaded and WhatsApp chat opened for ${data.guest_name || 'guest'} — attach the PDF and send.`,
+            {
+              id: toastId,
+              duration: 9000,
+              action:
+                result.pdfBlob && result.fileName
+                  ? {
+                      label: 'Download Again',
+                      onClick: () => downloadBlobFile(result.pdfBlob!, result.fileName!),
+                    }
+                  : undefined,
+            },
+          );
+        }
       } else {
-        toast.error('Failed to capture invoice: ' + (result.error || 'Unknown error'), { id: toastId });
+        toast.error('Failed to prepare invoice: ' + (result.error || 'Unknown error'), { id: toastId });
       }
     } catch (err) {
       console.error(err);
+      if (preOpenedWindow && !preOpenedWindow.closed) preOpenedWindow.close();
       toast.error('Failed to fetch reservation data', { id: toastId });
     }
   };

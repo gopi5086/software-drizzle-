@@ -21,7 +21,13 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import api from '../api/axios';
 import LocationPickerModal from '../components/LocationPickerModal';
-import { captureInvoiceAsBlob, sendInvoiceViaWhatsApp } from '../utils/invoiceCapture';
+import {
+  captureInvoiceAsBlob,
+  downloadBlobFile,
+  formatWhatsAppPhone,
+  openWhatsAppPlaceholder,
+  sendInvoiceViaWhatsApp,
+} from '../utils/invoiceCapture';
 import type { UnifiedInvoiceData } from '../components/UnifiedInvoice';
 
 interface EnquiryItem {
@@ -251,27 +257,53 @@ const EnquiriesPage: React.FC = () => {
   };
 
   const sendWhatsAppInvoice = async (item: EnquiryItem) => {
-    const invoiceData = buildInvoiceData(item);
-    let phone = (item.guest_phone || '').replace(/[\s\-\(\)]/g, '');
-    if (phone.startsWith('+')) {
-      phone = phone.slice(1);
-    } else if (phone.length === 10) {
-      phone = '91' + phone;
-    }
-
+    const phone = formatWhatsAppPhone(item.guest_phone);
     if (!phone) {
-      toast.error('This enquiry has no phone number to send invoice to.');
+      toast.error('This enquiry has no valid phone number to send invoice to.');
       return;
     }
 
+    const preOpenedWindow = openWhatsAppPlaceholder();
+    const invoiceData = buildInvoiceData(item);
     const invoiceNo = `ENQ-${String(item.id).padStart(4, '0')}`;
-    const toastId = toast.loading('Capturing invoice image...');
-    const result = await sendInvoiceViaWhatsApp(invoiceData, invoiceNo, phone);
+    const toastId = toast.loading('Generating invoice PDF...');
+    const result = await sendInvoiceViaWhatsApp(invoiceData, invoiceNo, phone, preOpenedWindow);
 
-    if (result.success) {
-      toast.success('✅ Invoice image downloaded! WhatsApp is opening to the customer’s chat.', { id: toastId, duration: 7000 });
+    if (result.cancelled) {
+      toast.info('Sharing cancelled.', { id: toastId });
+    } else if (result.success) {
+      if (result.method === 'web-share') {
+        toast.success('Share sheet opened — select WhatsApp to share the invoice PDF.', {
+          id: toastId,
+          duration: 6000,
+        });
+      } else if (result.popupBlocked && result.waUrl) {
+        toast.info('Popup was blocked. Click "Open WhatsApp" to continue.', {
+          id: toastId,
+          duration: 10000,
+          action: {
+            label: 'Open WhatsApp',
+            onClick: () => window.open(result.waUrl!, '_blank', 'noopener,noreferrer'),
+          },
+        });
+      } else {
+        toast.success(
+          `Invoice PDF downloaded and WhatsApp chat opened for ${item.guest_name || 'guest'} — attach the PDF and send.`,
+          {
+            id: toastId,
+            duration: 9000,
+            action:
+              result.pdfBlob && result.fileName
+                ? {
+                    label: 'Download Again',
+                    onClick: () => downloadBlobFile(result.pdfBlob!, result.fileName!),
+                  }
+                : undefined,
+          },
+        );
+      }
     } else {
-      toast.error('Failed to capture invoice: ' + (result.error || 'Unknown error'), { id: toastId });
+      toast.error('Failed to prepare invoice: ' + (result.error || 'Unknown error'), { id: toastId });
     }
   };
 
